@@ -72,3 +72,19 @@ describe('dashboard', () => {
     await new Promise<void>(r => server.close(() => r()));
   });
 });
+
+describe('dashboard server port handling', () => {
+  it('rejects with DashboardPortError when port is in use', async () => {
+    const { createDashboardServer, startDashboard, DashboardPortError } = await import('./server');
+    const dir = mkdtempSync(join(tmpdir(), 'promptlens-port-'));
+    const store = new PromptLensStore(join(dir, 'test.db'));
+    store.close();
+    const first = createDashboardServer({ dbPath: join(dir, 'test.db') });
+    await new Promise<void>((res, rej) => { first.on('error', rej); first.listen(0, '127.0.0.1', () => res()); });
+    const addr = first.address();
+    const port = typeof addr === 'object' && addr ? addr.port : 0;
+    await expect(startDashboard({ dbPath: join(dir, 'test.db'), port })).rejects.toBeInstanceOf(DashboardPortError);
+    await new Promise<void>(res => first.close(() => res()));
+    rmSync(dir, { recursive: true, force: true });
+  });
+});

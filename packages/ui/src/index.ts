@@ -7,4 +7,4 @@ export function createUi() {
 
 export { runCli } from './cli';
 export { buildDashboardData, renderDashboardHtml, computeStats } from './dashboard';
-export { createDashboardServer, startDashboard } from './server';
+export { createDashboardServer, startDashboard, DashboardPortError } from './server';

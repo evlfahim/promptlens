@@ -1,7 +1,7 @@
 import { PromptLensStore, capturePrompt, proxyRequest, exportLibraryJson, importLibraryJson, replayPrompt, searchPrompts, detectIssues, applyDetection, DEFAULT_THRESHOLDS, exportSnippetsJson, importSnippetsJson } from '@promptlens/core';
 import type { PromptStatus } from '@promptlens/core';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { startDashboard } from './server';
+import { startDashboard, DashboardPortError } from './server';
 import { parseArgs } from 'node:util';
 
 const VALID_STATUSES: PromptStatus[] = ['success', 'failed', 'slow', 'pending'];
@@ -101,7 +101,13 @@ export async function runCli(argv: string[]): Promise<number> {
     if (cmd === 'dashboard') {
       const port = values.port ? Number(values.port) : 4173;
       if (!Number.isInteger(port) || port <= 0 || port > 65535) throw new CliError(`Invalid --port "${values.port}"`);
-      const { server, port: actualPort } = await startDashboard({ dbPath: values.db, port });
+      let server, actualPort;
+      try {
+        ({ server, port: actualPort } = await startDashboard({ dbPath: values.db, port }));
+      } catch (err) {
+        if (err instanceof DashboardPortError) throw new CliError(err.message);
+        throw err;
+      }
       console.log(`PromptLens dashboard running at http://127.0.0.1:${actualPort}`);
       await new Promise<void>(resolve => {
         const shutdown = () => { server.close(); resolve(); };

@@ -49,14 +49,29 @@ export function createDashboardServer(opts: DashboardServerOptions): Server {
   return server;
 }
 
+export class DashboardPortError extends Error {
+  constructor(public readonly port: number, public readonly host: string) {
+    super(`Port ${port} is already in use on ${host}. Stop the other process or pass --port <free-port>.`);
+    this.name = 'DashboardPortError';
+  }
+}
+
 export function startDashboard(opts: DashboardServerOptions): Promise<{ server: Server; port: number }> {
   return new Promise((resolve, reject) => {
     const server = createDashboardServer(opts);
-    server.on('error', reject);
-    server.listen(opts.port ?? 4173, opts.host ?? '127.0.0.1', () => {
+    const port = opts.port ?? 4173;
+    const host = opts.host ?? '127.0.0.1';
+    server.on('error', (err: NodeJS.ErrnoException) => {
+      if (err.code === 'EADDRINUSE') {
+        reject(new DashboardPortError(port, host));
+      } else {
+        reject(err);
+      }
+    });
+    server.listen(port, host, () => {
       const addr = server.address();
-      const port = typeof addr === 'object' && addr ? addr.port : (opts.port ?? 4173);
-      resolve({ server, port });
+      const actualPort = typeof addr === 'object' && addr ? addr.port : port;
+      resolve({ server, port: actualPort });
     });
   });
 }

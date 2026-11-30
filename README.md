@@ -36,6 +36,7 @@ npm install
 ```bash
 npm test          # vitest
 npm run typecheck # tsc --noEmit across workspaces
+npm run build     # tsc build into packages/*/dist (emits .js + .d.ts)
 ```
 
 ## CLI
@@ -89,6 +90,8 @@ All commands accept `--db <path>` (default `promptlens.db`).
 ```bash
 npm run dashboard                 # http://127.0.0.1:4173
 npm run dashboard -- --port 8080  # custom port
+
+If the port is already in use, the dashboard exits with a clear error (exit code 2) telling you to stop the other process or pass `--port`.
 ```
 
 The dashboard shows stats cards, tag/category clouds (click to filter), top failures, slow prompts, and a recent-prompts table. It reads directly from the SQLite store — no server-side state beyond the DB file.
