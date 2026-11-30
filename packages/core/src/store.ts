@@ -1,6 +1,6 @@
 import Database from 'better-sqlite3';
 import { MIGRATIONS } from './schema';
-import type { PromptRecord, ResponseRecord, TagRecord } from './types';
+import type { PromptRecord, ResponseRecord, TagRecord, SnippetRecord, SnippetVersion } from './types';
 
 export class PromptLensStore {
   private db: Database.Database;
@@ -130,5 +130,82 @@ export class PromptLensStore {
 
   setSeverity(id: string, severity: PromptRecord['severity'] | undefined): void {
     this.db.prepare('UPDATE prompts SET severity = ? WHERE id = ?').run(severity ?? null, id);
+  }
+
+  // --- snippets ---
+  createSnippet(input: { id?: string; name: string; prompt: string; systemPrompt?: string; model?: string; note?: string }): SnippetRecord {
+    const existing = this.db.prepare('SELECT * FROM snippets WHERE name = ?').get(input.name) as any;
+    if (existing) throw new Error(`Snippet already exists: ${input.name}`);
+    const now = new Date().toISOString();
+    const id = input.id ?? crypto.randomUUID();
+    this.db.prepare(`INSERT INTO snippets (id, name, prompt, system_prompt, model, created_at, updated_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, 1)`)
+      .run(id, input.name, input.prompt, input.systemPrompt ?? null, input.model ?? null, now, now);
+    this.db.prepare(`INSERT INTO snippet_versions (id, snippet_id, version, prompt, system_prompt, model, note, created_at) VALUES (?, ?, 1, ?, ?, ?, ?, ?)`)
+      .run(crypto.randomUUID(), id, input.prompt, input.systemPrompt ?? null, input.model ?? null, input.note ?? null, now);
+    return this.getSnippet(id)!;
+  }
+
+  getSnippet(idOrName: string): SnippetRecord | undefined {
+    const row = this.db.prepare('SELECT * FROM snippets WHERE id = ? OR name = ?').get(idOrName, idOrName) as any;
+    if (!row) return undefined;
+    return this.mapSnippet(row);
+  }
+
+  listSnippets(): SnippetRecord[] {
+    return (this.db.prepare('SELECT * FROM snippets ORDER BY updated_at DESC').all() as any[]).map(r => this.mapSnippet(r));
+  }
+
+  updateSnippet(idOrName: string, patch: { prompt?: string; systemPrompt?: string; model?: string; note?: string }): SnippetRecord {
+    const existing = this.getSnippet(idOrName);
+    if (!existing) throw new Error(`Snippet not found: ${idOrName}`);
+    const now = new Date().toISOString();
+    const prompt = patch.prompt ?? existing.prompt;
+    const systemPrompt = patch.systemPrompt !== undefined ? patch.systemPrompt : existing.systemPrompt;
+    const model = patch.model !== undefined ? patch.model : existing.model;
+    const newVersion = existing.version + 1;
+    this.db.prepare(`UPDATE snippets SET prompt = ?, system_prompt = ?, model = ?, updated_at = ?, version = ? WHERE id = ?`)
+      .run(prompt, systemPrompt ?? null, model ?? null, now, newVersion, existing.id);
+    this.db.prepare(`INSERT INTO snippet_versions (id, snippet_id, version, prompt, system_prompt, model, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`)
+      .run(crypto.randomUUID(), existing.id, newVersion, prompt, systemPrompt ?? null, model ?? null, patch.note ?? null, now);
+    return this.getSnippet(existing.id)!;
+  }
+
+  deleteSnippet(idOrName: string): boolean {
+    const existing = this.getSnippet(idOrName);
+    if (!existing) return false;
+    this.db.prepare('DELETE FROM snippets WHERE id = ?').run(existing.id);
+    return true;
+  }
+
+  listSnippetVersions(idOrName: string): SnippetVersion[] {
+    const existing = this.getSnippet(idOrName);
+    if (!existing) return [];
+    return (this.db.prepare('SELECT * FROM snippet_versions WHERE snippet_id = ? ORDER BY version ASC').all(existing.id) as any[]).map(r => ({
+      id: r.id, snippetId: r.snippet_id, version: r.version, prompt: r.prompt,
+      systemPrompt: r.system_prompt ?? undefined, model: r.model ?? undefined,
+      note: r.note ?? undefined, createdAt: r.created_at,
+    }));
+  }
+
+
+  addSnippetVersion(snippetId: string, v: { version: number; prompt: string; systemPrompt?: string; model?: string; note?: string; createdAt?: string }): SnippetVersion {
+    const id = crypto.randomUUID();
+    const createdAt = v.createdAt ?? new Date().toISOString();
+    this.db.prepare(`INSERT OR IGNORE INTO snippet_versions (id, snippet_id, version, prompt, system_prompt, model, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`)
+      .run(id, snippetId, v.version, v.prompt, v.systemPrompt ?? null, v.model ?? null, v.note ?? null, createdAt);
+    const row = this.db.prepare('SELECT * FROM snippet_versions WHERE snippet_id = ? AND version = ?').get(snippetId, v.version) as any;
+    return {
+      id: row.id, snippetId: row.snippet_id, version: row.version, prompt: row.prompt,
+      systemPrompt: row.system_prompt ?? undefined, model: row.model ?? undefined,
+      note: row.note ?? undefined, createdAt: row.created_at,
+    };
+  }
+
+  private mapSnippet(row: any): SnippetRecord {
+    return {
+      id: row.id, name: row.name, prompt: row.prompt,
+      systemPrompt: row.system_prompt ?? undefined, model: row.model ?? undefined,
+      createdAt: row.created_at, updatedAt: row.updated_at, version: row.version,
+    };
   }
 }

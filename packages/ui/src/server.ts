@@ -17,6 +17,11 @@ export function createDashboardServer(opts: DashboardServerOptions): Server {
       res.end(JSON.stringify(computeStats(store), null, 2));
       return;
     }
+    if (url.pathname === '/api/snippets') {
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify(store.listSnippets(), null, 2));
+      return;
+    }
     if (url.pathname === '/api/prompts') {
       const tag = url.searchParams.get('tag') ?? undefined;
       const category = url.searchParams.get('category') ?? undefined;

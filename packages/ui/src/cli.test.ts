@@ -69,3 +69,16 @@ describe('runCli validation and new commands', () => {
     rmSync(dir, { recursive: true, force: true });
   });
 });
+
+describe('runCli snippets', () => {
+  it('saves, lists, gets and deletes snippets', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'promptlens-'));
+    const db = join(dir, 'test.db');
+    expect(await runCli(['--db', db, 'snippet', 'save', '--name', 'greet', '--prompt', 'hello'])).toBe(0);
+    expect(await runCli(['--db', db, 'snippet', 'list'])).toBe(0);
+    expect(await runCli(['--db', db, 'snippet', 'get', '--id', 'greet'])).toBe(0);
+    expect(await runCli(['--db', db, 'snippet', 'update', '--id', 'greet', '--prompt', 'hi'])).toBe(0);
+    expect(await runCli(['--db', db, 'snippet', 'delete', '--id', 'greet'])).toBe(0);
+    rmSync(dir, { recursive: true, force: true });
+  });
+});

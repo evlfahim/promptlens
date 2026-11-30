@@ -1,4 +1,4 @@
-import { PromptLensStore, capturePrompt, proxyRequest, exportLibraryJson, importLibraryJson, replayPrompt, searchPrompts, detectIssues, applyDetection, DEFAULT_THRESHOLDS } from '@promptlens/core';
+import { PromptLensStore, capturePrompt, proxyRequest, exportLibraryJson, importLibraryJson, replayPrompt, searchPrompts, detectIssues, applyDetection, DEFAULT_THRESHOLDS, exportSnippetsJson, importSnippetsJson } from '@promptlens/core';
 import type { PromptStatus } from '@promptlens/core';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { startDashboard } from './server';
@@ -64,6 +64,9 @@ export async function runCli(argv: string[]): Promise<number> {
       criticalMs: { type: 'string' },
       apply: { type: 'boolean', default: false },
       sort: { type: 'string' },
+      name: { type: 'string' },
+      systemPrompt: { type: 'string' },
+      note: { type: 'string' },
     },
     allowPositionals: true,
   });
@@ -193,7 +196,53 @@ export async function runCli(argv: string[]): Promise<number> {
       console.log(JSON.stringify(issues, null, 2));
       return 0;
     }
-    console.error('Usage: promptlens <capture|proxy|list|replay|tag|search|detect|dashboard|export|import> [options]');
+    if (cmd === 'snippet') {
+      const sub = positionals[1];
+      if (sub === 'save') {
+        const name = parseId(values.name, '--name');
+        const prompt = values.prompt;
+        if (!prompt) throw new CliError('snippet save requires --prompt');
+        const sn = store.createSnippet({ name, prompt, systemPrompt: values.systemPrompt, model: values.model !== 'unknown' ? values.model : undefined, note: values.note });
+        console.log(JSON.stringify(sn, null, 2));
+        return 0;
+      }
+      if (sub === 'list') {
+        console.log(JSON.stringify(store.listSnippets(), null, 2));
+        return 0;
+      }
+      if (sub === 'get') {
+        const id = parseId(values.id, '--id');
+        const sn = store.getSnippet(id);
+        if (!sn) throw new CliError(`Snippet not found: ${id}`);
+        console.log(JSON.stringify({ snippet: sn, versions: store.listSnippetVersions(sn.id) }, null, 2));
+        return 0;
+      }
+      if (sub === 'update') {
+        const id = parseId(values.id, '--id');
+        const sn = store.updateSnippet(id, { prompt: values.prompt, systemPrompt: values.systemPrompt, model: values.model !== 'unknown' ? values.model : undefined, note: values.note });
+        console.log(JSON.stringify(sn, null, 2));
+        return 0;
+      }
+      if (sub === 'delete') {
+        const id = parseId(values.id, '--id');
+        if (!store.deleteSnippet(id)) throw new CliError(`Snippet not found: ${id}`);
+        console.log(JSON.stringify({ deleted: id }, null, 2));
+        return 0;
+      }
+      if (sub === 'export') {
+        console.log(exportSnippetsJson(store));
+        return 0;
+      }
+      if (sub === 'import') {
+        const file = values.path;
+        if (!file) throw new CliError('snippet import requires --path <file>');
+        const res = importSnippetsJson(store, readFileSync(file, 'utf8'));
+        console.log(JSON.stringify(res, null, 2));
+        return 0;
+      }
+      throw new CliError(`Unknown snippet subcommand: ${sub ?? '(none)'}. Use save|list|get|update|delete|export|import`);
+    }
+    console.error('Usage: promptlens <capture|proxy|list|replay|tag|search|detect|snippet|dashboard|export|import> [options]');
     return 2;
   } catch (err: any) {
     if (err instanceof CliError) { console.error(`Error: ${err.message}`); return 2; }

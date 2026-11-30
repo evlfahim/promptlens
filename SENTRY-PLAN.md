@@ -38,5 +38,5 @@ VS Code plugin: the core library (capture, tag, replay, storage) is framework-ag
 - [x] 9. Write the README with how to run the CLI/dashboard and how to turn the core library into a VS Code plugin
 - [x] 10. Fix README core example to pass a `run` runner (or make it optional with a real mock default) and document it
 - [x] 11. Add CLI commands for replay, tag/search, and detect, plus input validation for latency/status with clean errors
-- [ ] 12. Implement the prompt asset library (save/version/reuse snippets) in schema, types, CLI, and dashboard
+- [x] 12. Implement the prompt asset library (save/version/reuse snippets) in schema, types, CLI, and dashboard
 - [ ] 13. Handle EADDRINUSE gracefully in the dashboard server and give `npm run build` a real build step

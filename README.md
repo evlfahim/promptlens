@@ -71,6 +71,15 @@ npm run cli -- search --query "summarize" --tags bug --status failed --limit 10
 # Detect slow/failed prompts (optionally apply status/severity updates)
 npm run cli -- detect
 npm run cli -- detect --apply --slowMs 3000
+
+# Prompt asset library: save, version, reuse snippets
+npm run cli -- snippet save --name greeting --prompt "Summarize this" --model gpt-4o
+npm run cli -- snippet list
+npm run cli -- snippet get --id greeting
+npm run cli -- snippet update --id greeting --prompt "Summarize this in 3 bullets" --note "tighter"
+npm run cli -- snippet delete --id greeting
+npm run cli -- snippet export > snippets.json
+npm run cli -- snippet import --path snippets.json
 ```
 
 All commands accept `--db <path>` (default `promptlens.db`).

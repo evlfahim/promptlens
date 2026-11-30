@@ -13,7 +13,7 @@ describe('PromptLensStore migrations', () => {
   it('is idempotent across reopen', () => {
     const store = new PromptLensStore(':memory:');
     store.migrate();
-    expect(store.getMigrations().length).toBe(1);
+    expect(store.getMigrations().length).toBe(2);
     store.close();
   });
 

@@ -1,6 +1,6 @@
 import type { PromptLensStore } from '@promptlens/core';
 import { searchPrompts, tagCloud, categoryCloud, findFailedPrompts, findSlowPrompts, detectIssues } from '@promptlens/core';
-import type { PromptRecord } from '@promptlens/core';
+import type { PromptRecord, SnippetRecord } from '@promptlens/core';
 
 export interface DashboardStats {
   total: number;
@@ -41,6 +41,7 @@ export interface DashboardData {
   tags: { name: string; count: number }[];
   categories: { name: string; count: number }[];
   recent: PromptRecord[];
+  snippets: SnippetRecord[];
 }
 
 export function buildDashboardData(store: PromptLensStore, opts: { limit?: number } = {}): DashboardData {
@@ -52,6 +53,7 @@ export function buildDashboardData(store: PromptLensStore, opts: { limit?: numbe
     tags: tagCloud(store),
     categories: categoryCloud(store),
     recent: searchPrompts(store, { sort: 'newest', limit }).prompts,
+    snippets: store.listSnippets().slice(0, limit),
   };
 }
 
@@ -137,6 +139,9 @@ export function renderDashboardHtml(data: DashboardData): string {
       ${data.slowPrompts.length ? `<table><thead><tr><th>When</th><th>Prompt</th><th>Latency</th></tr></thead><tbody>${data.slowPrompts.map(p => `<tr><td>${esc(p.createdAt.slice(0, 19).replace('T', ' '))}</td><td class="prompt-cell" title="${esc(p.prompt)}">${esc(p.prompt.slice(0, 100))}</td><td>${fmtMs(p.latencyMs)}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">No slow prompts</div>'}
     </div>
   </div>
+
+  <h2>Snippet library</h2>
+  ${data.snippets.length ? `<table><thead><tr><th>Name</th><th>Prompt</th><th>Model</th><th>Version</th><th>Updated</th></tr></thead><tbody>${data.snippets.map(sn => `<tr><td><strong>${esc(sn.name)}</strong></td><td class="prompt-cell" title="${esc(sn.prompt)}">${esc(sn.prompt.slice(0, 100))}</td><td>${esc(sn.model ?? '—')}</td><td>v${sn.version}</td><td>${esc(sn.updatedAt.slice(0, 19).replace('T', ' '))}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">No snippets yet. Use: promptlens snippet save --name "..." --prompt "..."</div>'}
 
   <h2>Recent prompts</h2>
   ${data.recent.length ? `<table><thead><tr><th>When</th><th>Prompt</th><th>Model</th><th>Latency</th><th>Status</th><th>Tags</th></tr></thead><tbody>${data.recent.map(row).join('')}</tbody></table>` : '<div class="empty">No prompts captured yet. Use the CLI: promptlens capture --prompt "..."</div>'}

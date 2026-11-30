@@ -17,3 +17,4 @@ export * from './detect';
 export * from './search';
 export * from './replay';
 export * from './export';
+export * from './snippets';

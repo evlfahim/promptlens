@@ -34,3 +34,25 @@ export interface TagRecord {
   kind: 'tag' | 'category' | 'severity';
   createdAt: string;
 }
+
+export interface SnippetRecord {
+  id: string;
+  name: string;
+  prompt: string;
+  systemPrompt?: string;
+  model?: string;
+  createdAt: string;
+  updatedAt: string;
+  version: number;
+}
+
+export interface SnippetVersion {
+  id: string;
+  snippetId: string;
+  version: number;
+  prompt: string;
+  systemPrompt?: string;
+  model?: string;
+  note?: string;
+  createdAt: string;
+}

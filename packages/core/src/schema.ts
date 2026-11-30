@@ -4,6 +4,35 @@ export interface Migration {
   up: string;
 }
 
+const SNIPPET_MIGRATION = {
+  version: 2,
+  name: 'snippets',
+  up: `
+    CREATE TABLE snippets (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL UNIQUE,
+      prompt TEXT NOT NULL,
+      system_prompt TEXT,
+      model TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      version INTEGER NOT NULL DEFAULT 1
+    );
+    CREATE TABLE snippet_versions (
+      id TEXT PRIMARY KEY,
+      snippet_id TEXT NOT NULL REFERENCES snippets(id) ON DELETE CASCADE,
+      version INTEGER NOT NULL,
+      prompt TEXT NOT NULL,
+      system_prompt TEXT,
+      model TEXT,
+      note TEXT,
+      created_at TEXT NOT NULL,
+      UNIQUE (snippet_id, version)
+    );
+    CREATE INDEX idx_snippet_versions_snippet_id ON snippet_versions(snippet_id);
+  `,
+};
+
 export const MIGRATIONS: Migration[] = [
   {
     version: 1,
@@ -51,4 +80,6 @@ export const MIGRATIONS: Migration[] = [
       CREATE INDEX idx_prompt_tags_tag_id ON prompt_tags(tag_id);
     `,
   },
+  SNIPPET_MIGRATION,
 ];
+
