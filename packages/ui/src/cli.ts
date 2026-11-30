@@ -1,10 +1,36 @@
-import { PromptLensStore, capturePrompt, proxyRequest, exportLibraryJson, importLibraryJson } from '@promptlens/core';
+import { PromptLensStore, capturePrompt, proxyRequest, exportLibraryJson, importLibraryJson, replayPrompt, searchPrompts, detectIssues, applyDetection, DEFAULT_THRESHOLDS } from '@promptlens/core';
+import type { PromptStatus } from '@promptlens/core';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { startDashboard } from './server';
 import { parseArgs } from 'node:util';
 
-function getStore(dbPath: string) {
-  return new PromptLensStore(dbPath);
+const VALID_STATUSES: PromptStatus[] = ['success', 'failed', 'slow', 'pending'];
+const VALID_SEVERITIES = ['low', 'medium', 'high', 'critical'] as const;
+
+class CliError extends Error {}
+
+function parseLatency(raw: string | undefined): number | undefined {
+  if (raw === undefined) return undefined;
+  const n = Number(raw);
+  if (!Number.isFinite(n) || n < 0) throw new CliError(`Invalid --latency "${raw}": must be a non-negative number (milliseconds)`);
+  return n;
+}
+
+function parseStatus(raw: string | undefined): PromptStatus | undefined {
+  if (raw === undefined) return undefined;
+  if (!VALID_STATUSES.includes(raw as PromptStatus)) throw new CliError(`Invalid --status "${raw}": must be one of ${VALID_STATUSES.join(', ')}`);
+  return raw as PromptStatus;
+}
+
+function parseSeverity(raw: string | undefined): 'low' | 'medium' | 'high' | 'critical' | undefined {
+  if (raw === undefined) return undefined;
+  if (!VALID_SEVERITIES.includes(raw as any)) throw new CliError(`Invalid --severity "${raw}": must be one of ${VALID_SEVERITIES.join(', ')}`);
+  return raw as any;
+}
+
+function parseId(raw: string | undefined, flag: string): string {
+  if (!raw) throw new CliError(`Missing required ${flag}`);
+  return raw;
 }
 
 export async function runCli(argv: string[]): Promise<number> {
@@ -16,27 +42,42 @@ export async function runCli(argv: string[]): Promise<number> {
       model: { type: 'string', default: 'unknown' },
       prompt: { type: 'string' },
       target: { type: 'string' },
-      path: { type: 'string', default: '/v1/chat/completions' },
+      path: { type: 'string' },
       out: { type: 'string' },
       body: { type: 'string' },
       latency: { type: 'string' },
       port: { type: 'string' },
       status: { type: 'string' },
       error: { type: 'string' },
+      id: { type: 'string' },
+      tag: { type: 'string' },
+      tags: { type: 'string' },
+      query: { type: 'string' },
+      category: { type: 'string' },
+      severity: { type: 'string' },
+      providerFilter: { type: 'string' },
+      modelFilter: { type: 'string' },
+      minLatency: { type: 'string' },
+      maxLatency: { type: 'string' },
+      limit: { type: 'string' },
+      slowMs: { type: 'string' },
+      criticalMs: { type: 'string' },
+      apply: { type: 'boolean', default: false },
+      sort: { type: 'string' },
     },
     allowPositionals: true,
   });
   const cmd = positionals[0];
-  const store = getStore(values.db);
+  const store = new PromptLensStore(values.db);
   try {
     if (cmd === 'capture') {
-      if (!values.prompt) { console.error('capture requires --prompt'); return 2; }
+      if (!values.prompt) throw new CliError('capture requires --prompt');
       const { prompt, response } = capturePrompt(store, {
         provider: values.provider,
         model: values.model,
         prompt: values.prompt,
-        latencyMs: values.latency ? Number(values.latency) : undefined,
-        status: values.status as any,
+        latencyMs: parseLatency(values.latency),
+        status: parseStatus(values.status),
         error: values.error,
         output: values.body,
       });
@@ -44,10 +85,10 @@ export async function runCli(argv: string[]): Promise<number> {
       return 0;
     }
     if (cmd === 'proxy') {
-      if (!values.target) { console.error('proxy requires --target'); return 2; }
+      if (!values.target) throw new CliError('proxy requires --target');
       const result = await proxyRequest(store, values.target, {
         method: 'POST',
-        path: values.path,
+        path: values.path ?? '/v1/chat/completions',
         headers: { 'content-type': 'application/json' },
         body: values.body ?? JSON.stringify({ model: values.model, prompt: values.prompt ?? '' }),
       });
@@ -56,6 +97,7 @@ export async function runCli(argv: string[]): Promise<number> {
     }
     if (cmd === 'dashboard') {
       const port = values.port ? Number(values.port) : 4173;
+      if (!Number.isInteger(port) || port <= 0 || port > 65535) throw new CliError(`Invalid --port "${values.port}"`);
       const { server, port: actualPort } = await startDashboard({ dbPath: values.db, port });
       console.log(`PromptLens dashboard running at http://127.0.0.1:${actualPort}`);
       await new Promise<void>(resolve => {
@@ -72,18 +114,91 @@ export async function runCli(argv: string[]): Promise<number> {
     }
     if (cmd === 'import') {
       const file = values.path;
-      if (!file || file === '/v1/chat/completions') { console.error('import requires --path <file>'); return 2; }
+      if (!file || file === '/v1/chat/completions') throw new CliError('import requires --path <file>');
       const res = importLibraryJson(store, readFileSync(file, 'utf8'));
       console.log(JSON.stringify(res, null, 2));
       return 0;
     }
     if (cmd === 'list') {
-      const prompts = store.listPrompts();
-      console.log(JSON.stringify(prompts, null, 2));
+      console.log(JSON.stringify(store.listPrompts(), null, 2));
       return 0;
     }
-    console.error('Usage: promptlens <capture|proxy|list|dashboard|export|import> [options]');
+    if (cmd === 'replay') {
+      const id = parseId(values.id, '--id');
+      const result = await replayPrompt(store, id, { model: values.model !== 'unknown' ? values.model : undefined });
+      console.log(JSON.stringify({
+        promptId: result.prompt.id,
+        replayResponseId: result.replayResponse.id,
+        model: result.replayResponse.model,
+        status: result.replayResponse.status,
+        latencyMs: result.replayResponse.latencyMs,
+        comparison: result.comparison,
+      }, null, 2));
+      return 0;
+    }
+    if (cmd === 'tag') {
+      const id = parseId(values.id, '--id');
+      const prompt = store.getPrompt(id);
+      if (!prompt) throw new CliError(`Prompt not found: ${id}`);
+      if (values.tag) store.tagPrompt(id, values.tag);
+      if (values.tags) for (const t of values.tags.split(',').map(s => s.trim()).filter(Boolean)) store.tagPrompt(id, t);
+      if (values.category) store.setCategory(id, values.category);
+      const sev = parseSeverity(values.severity);
+      if (sev) store.setSeverity(id, sev);
+      console.log(JSON.stringify(store.getPrompt(id), null, 2));
+      return 0;
+    }
+    if (cmd === 'search') {
+      const filter: any = {};
+      if (values.query) filter.query = values.query;
+      if (values.tags) filter.tags = values.tags.split(',').map(s => s.trim()).filter(Boolean);
+      if (values.category) filter.category = values.category;
+      if (values.status) filter.status = parseStatus(values.status);
+      if (values.severity) filter.severity = parseSeverity(values.severity);
+      if (values.providerFilter) filter.provider = values.providerFilter;
+      if (values.modelFilter) filter.model = values.modelFilter;
+      if (values.minLatency) filter.minLatencyMs = parseLatency(values.minLatency);
+      if (values.maxLatency) filter.maxLatencyMs = parseLatency(values.maxLatency);
+      if (values.sort) {
+        if (!['newest', 'oldest', 'latency-desc', 'latency-asc'].includes(values.sort)) throw new CliError(`Invalid --sort "${values.sort}"`);
+        filter.sort = values.sort;
+      }
+      if (values.limit) {
+        const n = Number(values.limit);
+        if (!Number.isInteger(n) || n <= 0) throw new CliError(`Invalid --limit "${values.limit}"`);
+        filter.limit = n;
+      }
+      const res = searchPrompts(store, filter);
+      console.log(JSON.stringify(res, null, 2));
+      return 0;
+    }
+    if (cmd === 'detect') {
+      const thresholds: any = { ...DEFAULT_THRESHOLDS };
+      if (values.slowMs) {
+        const n = Number(values.slowMs);
+        if (!Number.isFinite(n) || n < 0) throw new CliError(`Invalid --slowMs "${values.slowMs}"`);
+        thresholds.slowMs = n;
+      }
+      if (values.criticalMs) {
+        const n = Number(values.criticalMs);
+        if (!Number.isFinite(n) || n < 0) throw new CliError(`Invalid --criticalMs "${values.criticalMs}"`);
+        thresholds.criticalMs = n;
+      }
+      if (values.apply) {
+        const updated = applyDetection(store, thresholds);
+        console.log(JSON.stringify({ applied: updated }, null, 2));
+        return 0;
+      }
+      const issues = detectIssues(store, thresholds);
+      console.log(JSON.stringify(issues, null, 2));
+      return 0;
+    }
+    console.error('Usage: promptlens <capture|proxy|list|replay|tag|search|detect|dashboard|export|import> [options]');
     return 2;
+  } catch (err: any) {
+    if (err instanceof CliError) { console.error(`Error: ${err.message}`); return 2; }
+    console.error(`Error: ${err?.message ?? err}`);
+    return 1;
   } finally {
     store.close();
   }

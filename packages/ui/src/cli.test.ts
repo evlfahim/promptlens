@@ -18,3 +18,54 @@ describe('runCli', () => {
     rmSync(dir, { recursive: true, force: true });
   });
 });
+
+describe('runCli validation and new commands', () => {
+  function tmpDb() {
+    const dir = mkdtempSync(join(tmpdir(), 'promptlens-'));
+    return { dir, db: join(dir, 'test.db') };
+  }
+
+  it('rejects invalid latency with clean error', async () => {
+    const { dir, db } = tmpDb();
+    const code = await runCli(['--db', db, 'capture', '--prompt', 'hi', '--latency', 'abc']);
+    expect(code).toBe(2);
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('rejects invalid status with clean error', async () => {
+    const { dir, db } = tmpDb();
+    const code = await runCli(['--db', db, 'capture', '--prompt', 'hi', '--status', 'bogus']);
+    expect(code).toBe(2);
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('replays a prompt with mock runner', async () => {
+    const { dir, db } = tmpDb();
+    await runCli(['--db', db, 'capture', '--prompt', 'hello', '--model', 'gpt-4o', '--latency', '10']);
+    const store = new PromptLensStore(db);
+    const id = store.listPrompts()[0].id;
+    store.close();
+    const code = await runCli(['--db', db, 'replay', '--id', id]);
+    expect(code).toBe(0);
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('tags and searches prompts', async () => {
+    const { dir, db } = tmpDb();
+    await runCli(['--db', db, 'capture', '--prompt', 'hello world', '--model', 'gpt-4o']);
+    const store = new PromptLensStore(db);
+    const id = store.listPrompts()[0].id;
+    store.close();
+    expect(await runCli(['--db', db, 'tag', '--id', id, '--tag', 'bug'])).toBe(0);
+    expect(await runCli(['--db', db, 'search', '--query', 'hello', '--tags', 'bug'])).toBe(0);
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('detects issues and applies them', async () => {
+    const { dir, db } = tmpDb();
+    await runCli(['--db', db, 'capture', '--prompt', 'slow one', '--latency', '9000']);
+    expect(await runCli(['--db', db, 'detect'])).toBe(0);
+    expect(await runCli(['--db', db, 'detect', '--apply'])).toBe(0);
+    rmSync(dir, { recursive: true, force: true });
+  });
+});

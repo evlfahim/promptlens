@@ -57,6 +57,20 @@ npm run cli -- export --out library.json
 
 # Import a library from JSON (idempotent)
 npm run cli -- import --path library.json
+
+# Replay a saved prompt (mock runner by default; no provider needed)
+npm run cli -- replay --id <prompt-id>
+npm run cli -- replay --id <prompt-id> --model gpt-4o-mini
+
+# Tag / categorize / set severity on a prompt
+npm run cli -- tag --id <prompt-id> --tag bug --category support --severity high
+
+# Search and filter the library
+npm run cli -- search --query "summarize" --tags bug --status failed --limit 10
+
+# Detect slow/failed prompts (optionally apply status/severity updates)
+npm run cli -- detect
+npm run cli -- detect --apply --slowMs 3000
 ```
 
 All commands accept `--db <path>` (default `promptlens.db`).
