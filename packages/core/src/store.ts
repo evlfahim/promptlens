@@ -115,4 +115,8 @@ export class PromptLensStore {
   private mapTag(row: any): TagRecord {
     return { id: row.id, name: row.name, kind: row.kind, createdAt: row.created_at };
   }
+
+  updatePromptStatus(id: string, status: PromptRecord['status'], severity?: PromptRecord['severity']): void {
+    this.db.prepare('UPDATE prompts SET status = ?, severity = ? WHERE id = ?').run(status, severity ?? null, id);
+  }
 }

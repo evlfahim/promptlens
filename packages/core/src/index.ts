@@ -13,3 +13,4 @@ export function createCore(): PromptLensCore {
   return { name: '@promptlens/core', version: CORE_VERSION };
 }
 export * from './capture';
+export * from './detect';
