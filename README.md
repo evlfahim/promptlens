@@ -1,6 +1,22 @@
 # PromptLens
 
-Local-first AI prompt inspector. Captures slow/failed prompts, tags them, and replays them with one click — turning chat logs into reusable prompt assets. No backend, no telemetry; everything lives in a local SQLite database.
+**Local-first AI prompt inspector** — captures slow/failed prompts, tags them, and replays them with one click, turning chat logs into reusable prompt assets. No backend, no telemetry; everything lives in a local SQLite database.
+
+## Why PromptLens?
+
+| | Chat logs | ryul99/PromptLens | dodge1218/PromptLens | wildbyteai/PromptLens | **PromptLens** |
+|---|---|---|---|---|---|
+| Read-only history | ✅ | ✅ | ✅ | ✅ | — |
+| Editable, tagged, replayable assets | ❌ | ❌ | ❌ | ❌ | ✅ |
+| Failure/latency detection | ❌ | ❌ | ❌ | ❌ | ✅ |
+| One-click replay + comparison | ❌ | ❌ | ❌ | ❌ | ✅ |
+| Analytics/reports | ❌ | ❌ | ✅ | ❌ | ✅ (dashboard) |
+| General prompts (not just image) | ✅ | ✅ | ✅ | ❌ | ✅ |
+
+- **Chat logs** are read-only history; PromptLens treats prompts as editable, tagged, replayable assets.
+- **ryul99/PromptLens** is an append-only JSONL log; PromptLens adds failure/latency detection, tagging, and one-click replay.
+- **dodge1218/PromptLens** is analytics-only; PromptLens adds actionable per-prompt replay and asset reuse.
+- **wildbyteai/PromptLens** is a single-purpose image-to-prompt tool; PromptLens covers general prompts across providers.
 
 ## Features
 
@@ -13,25 +29,27 @@ Local-first AI prompt inspector. Captures slow/failed prompts, tags them, and re
 - **JSON export/import** for portability
 - **Framework-agnostic core** (`@promptlens/core`) — ready to wrap as a VS Code plugin
 
-## Repository layout
-
-```
-packages/core   @promptlens/core — framework-agnostic library (capture, detect, search, replay, export, SQLite store)
-packages/ui     @promptlens/ui   — CLI + local web dashboard (wraps the core)
-```
-
 ## Requirements
 
 - Node.js >= 20 (developed on Node 22)
 - npm workspaces
 
-## Setup
+## Install & run
 
 ```bash
 npm install
+
+# CLI
+npm run cli -- capture --prompt "Summarize this" --model gpt-4o --latency 1200
+npm run cli -- list
+npm run cli -- detect
+npm run cli -- replay --id <prompt-id>
+
+# Dashboard (http://127.0.0.1:4173)
+npm run dashboard
 ```
 
-## Running tests & typecheck
+## Tests
 
 ```bash
 npm test          # vitest
@@ -41,39 +59,20 @@ npm run build     # tsc build into packages/*/dist (emits .js + .d.ts)
 
 ## CLI
 
-The CLI is run via `npm run cli -- <command>` (or `npx tsx packages/ui/src/cli.ts <command>`).
+The CLI is run via `npm run cli -- <command>` (or `npx tsx packages/ui/src/cli.ts <command>`). All commands accept `--db <path>` (default `promptlens.db`).
 
 ```bash
-# Capture a prompt (records latency/status/error)
 npm run cli -- capture --prompt "Summarize this" --model gpt-4o --latency 1200
-
-# Capture via a local HTTP proxy (records the real request/response)
 npm run cli -- proxy --target http://127.0.0.1:8080 --path /v1/chat/completions --body '{"model":"gpt-4o","prompt":"hi"}'
-
-# List captured prompts
 npm run cli -- list
-
-# Export the library to JSON (or stdout)
 npm run cli -- export --out library.json
-
-# Import a library from JSON (idempotent)
 npm run cli -- import --path library.json
-
-# Replay a saved prompt (mock runner by default; no provider needed)
 npm run cli -- replay --id <prompt-id>
 npm run cli -- replay --id <prompt-id> --model gpt-4o-mini
-
-# Tag / categorize / set severity on a prompt
 npm run cli -- tag --id <prompt-id> --tag bug --category support --severity high
-
-# Search and filter the library
 npm run cli -- search --query "summarize" --tags bug --status failed --limit 10
-
-# Detect slow/failed prompts (optionally apply status/severity updates)
 npm run cli -- detect
 npm run cli -- detect --apply --slowMs 3000
-
-# Prompt asset library: save, version, reuse snippets
 npm run cli -- snippet save --name greeting --prompt "Summarize this" --model gpt-4o
 npm run cli -- snippet list
 npm run cli -- snippet get --id greeting
@@ -83,18 +82,14 @@ npm run cli -- snippet export > snippets.json
 npm run cli -- snippet import --path snippets.json
 ```
 
-All commands accept `--db <path>` (default `promptlens.db`).
-
 ## Dashboard
 
 ```bash
 npm run dashboard                 # http://127.0.0.1:4173
 npm run dashboard -- --port 8080  # custom port
-
-If the port is already in use, the dashboard exits with a clear error (exit code 2) telling you to stop the other process or pass `--port`.
 ```
 
-The dashboard shows stats cards, tag/category clouds (click to filter), top failures, slow prompts, and a recent-prompts table. It reads directly from the SQLite store — no server-side state beyond the DB file.
+If the port is already in use, the dashboard exits with a clear error (exit code 2) telling you to stop the other process or pass `--port`. The dashboard shows stats cards, tag/category clouds (click to filter), top failures, slow prompts, and a recent-prompts table, plus the snippet library. It reads directly from the SQLite store — no server-side state beyond the DB file.
 
 ## Core library API (`@promptlens/core`)
 
@@ -139,7 +134,7 @@ store.close();
 
 ## Turning the core into a VS Code plugin
 
-The core package is deliberately framework-agnostic: it has no DOM, no VS Code imports, and no UI dependencies. To build a plugin:
+The core package is deliberately framework-agnostic: no DOM, no VS Code imports, no UI dependencies. To build a plugin:
 
 1. **Create the plugin scaffold** (e.g. `vscode-promptlens/`) with `yo code` or a minimal `package.json` + `tsconfig.json`.
 2. **Depend on the core**: add `@promptlens/core` as a dependency (or vendor the `packages/core` sources). The core exposes everything the plugin needs: `PromptLensStore`, `capturePrompt`, `replayPrompt`, `searchPrompts`, `detectIssues`, `exportLibraryJson`/`importLibraryJson`.
@@ -151,11 +146,19 @@ The core package is deliberately framework-agnostic: it has no DOM, no VS Code i
 5. **Webview panel**: render the dashboard HTML (`renderDashboardHtml` from `@promptlens/ui`, or a minimal webview) inside a `WebviewPanel`; post messages to run replays/tagging and refresh the view.
 6. **Keep logic in core**: all capture/detect/search/replay/export logic stays in `@promptlens/core`; the plugin only wires commands, UI, and the webview.
 
+## Repository layout
+
+```
+packages/core   @promptlens/core — framework-agnostic library (capture, detect, search, replay, export, SQLite store)
+packages/ui     @promptlens/ui   — CLI + local web dashboard (wraps the core)
+```
+
 ## Data model
 
 - **prompts**: id, provider, model, prompt text, latencyMs, status (`success`/`failed`/`slow`), severity, category, createdAt
 - **responses**: id, promptId, output, status, error, latencyMs, createdAt, replayOfId (for replays)
 - **tags**: id, promptId, name (many-to-many via prompt_tags)
+- **snippets** / **snippet_versions**: saved prompt assets with version history
 
 Schema is created/migrated automatically by `PromptLensStore` on open.
 
