@@ -10,11 +10,14 @@
   "scripts": {
     "build": "npm run build --workspaces --if-present",
     "test": "vitest run",
-    "typecheck": "npm run typecheck --workspaces --if-present"
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "cli": "tsx packages/ui/src/cli.ts",
+    "dashboard": "tsx packages/ui/src/cli.ts dashboard"
   },
   "license": "MIT",
   "devDependencies": {
     "@types/node": "^24.0.0",
+    "tsx": "^4.23.15",
     "typescript": "^5.9.0",
     "vitest": "^3.0.0"
   }
