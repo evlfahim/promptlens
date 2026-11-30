@@ -16,3 +16,4 @@ export * from './capture';
 export * from './detect';
 export * from './search';
 export * from './replay';
+export * from './export';

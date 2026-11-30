@@ -34,5 +34,5 @@ VS Code plugin: the core library (capture, tag, replay, storage) is framework-ag
 - [x] 5. Implement tagging and search/filter over the library; test tag assignment and query results
 - [x] 6. Implement one-click replay: re-run a saved prompt against the same or another model and store the comparison; test with a mock provider
 - [x] 7. Build the local web dashboard (stats, top failures, slow prompts, tag filters) reading from the SQLite store; verify it renders with seeded data
-- [ ] 8. Add JSON export/import for the prompt library; test round-trip
+- [x] 8. Add JSON export/import for the prompt library; test round-trip
 - [ ] 9. Write the README with how to run the CLI/dashboard and how to turn the core library into a VS Code plugin

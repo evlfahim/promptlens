@@ -1,4 +1,5 @@
-import { PromptLensStore, capturePrompt, proxyRequest } from '@promptlens/core';
+import { PromptLensStore, capturePrompt, proxyRequest, exportLibraryJson, importLibraryJson } from '@promptlens/core';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { startDashboard } from './server';
 import { parseArgs } from 'node:util';
 
@@ -16,6 +17,7 @@ export async function runCli(argv: string[]): Promise<number> {
       prompt: { type: 'string' },
       target: { type: 'string' },
       path: { type: 'string', default: '/v1/chat/completions' },
+      out: { type: 'string' },
       body: { type: 'string' },
       latency: { type: 'string' },
       port: { type: 'string' },
@@ -63,12 +65,24 @@ export async function runCli(argv: string[]): Promise<number> {
       });
       return 0;
     }
+    if (cmd === 'export') {
+      const json = exportLibraryJson(store);
+      if (values.out) writeFileSync(values.out, json); else console.log(json);
+      return 0;
+    }
+    if (cmd === 'import') {
+      const file = values.path;
+      if (!file || file === '/v1/chat/completions') { console.error('import requires --path <file>'); return 2; }
+      const res = importLibraryJson(store, readFileSync(file, 'utf8'));
+      console.log(JSON.stringify(res, null, 2));
+      return 0;
+    }
     if (cmd === 'list') {
       const prompts = store.listPrompts();
       console.log(JSON.stringify(prompts, null, 2));
       return 0;
     }
-    console.error('Usage: promptlens <capture|proxy|list|dashboard> [options]');
+    console.error('Usage: promptlens <capture|proxy|list|dashboard|export|import> [options]');
     return 2;
   } finally {
     store.close();
