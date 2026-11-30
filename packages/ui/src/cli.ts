@@ -1,4 +1,5 @@
 import { PromptLensStore, capturePrompt, proxyRequest } from '@promptlens/core';
+import { startDashboard } from './server';
 import { parseArgs } from 'node:util';
 
 function getStore(dbPath: string) {
@@ -17,6 +18,7 @@ export async function runCli(argv: string[]): Promise<number> {
       path: { type: 'string', default: '/v1/chat/completions' },
       body: { type: 'string' },
       latency: { type: 'string' },
+      port: { type: 'string' },
       status: { type: 'string' },
       error: { type: 'string' },
     },
@@ -50,12 +52,23 @@ export async function runCli(argv: string[]): Promise<number> {
       console.log(JSON.stringify(result, null, 2));
       return result.status >= 400 || result.status === 0 ? 1 : 0;
     }
+    if (cmd === 'dashboard') {
+      const port = values.port ? Number(values.port) : 4173;
+      const { server, port: actualPort } = await startDashboard({ dbPath: values.db, port });
+      console.log(`PromptLens dashboard running at http://127.0.0.1:${actualPort}`);
+      await new Promise<void>(resolve => {
+        const shutdown = () => { server.close(); resolve(); };
+        process.on('SIGINT', shutdown);
+        process.on('SIGTERM', shutdown);
+      });
+      return 0;
+    }
     if (cmd === 'list') {
       const prompts = store.listPrompts();
       console.log(JSON.stringify(prompts, null, 2));
       return 0;
     }
-    console.error('Usage: promptlens <capture|proxy|list> [options]');
+    console.error('Usage: promptlens <capture|proxy|list|dashboard> [options]');
     return 2;
   } finally {
     store.close();
