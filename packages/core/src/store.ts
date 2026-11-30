@@ -119,4 +119,16 @@ export class PromptLensStore {
   updatePromptStatus(id: string, status: PromptRecord['status'], severity?: PromptRecord['severity']): void {
     this.db.prepare('UPDATE prompts SET status = ?, severity = ? WHERE id = ?').run(status, severity ?? null, id);
   }
+
+  removeTag(promptId: string, tagName: string): void {
+    this.db.prepare(`DELETE FROM prompt_tags WHERE prompt_id = ? AND tag_id = (SELECT id FROM tags WHERE name = ?)`).run(promptId, tagName);
+  }
+
+  setCategory(id: string, category: string | undefined): void {
+    this.db.prepare('UPDATE prompts SET category = ? WHERE id = ?').run(category ?? null, id);
+  }
+
+  setSeverity(id: string, severity: PromptRecord['severity'] | undefined): void {
+    this.db.prepare('UPDATE prompts SET severity = ? WHERE id = ?').run(severity ?? null, id);
+  }
 }

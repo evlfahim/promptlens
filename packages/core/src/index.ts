@@ -14,3 +14,4 @@ export function createCore(): PromptLensCore {
 }
 export * from './capture';
 export * from './detect';
+export * from './search';
