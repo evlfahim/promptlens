@@ -77,7 +77,7 @@ import {
   PromptLensStore, capturePrompt, proxyRequest,
   classifyPrompt, detectIssues, findSlowPrompts, findFailedPrompts, applyDetection,
   searchPrompts, tagCloud, categoryCloud,
-  replayPrompt,
+  replayPrompt, mockReplayRunner,
   exportLibraryJson, importLibraryJson,
 } from '@promptlens/core';
 
@@ -92,8 +92,17 @@ const issues = detectIssues(store, { slowMs: 5000, criticalMs: 15000 });
 // Search / filter
 const { prompts, total } = searchPrompts(store, { tags: ['bug'], status: 'failed', sort: 'latency', limit: 20 });
 
-// Replay (injectable runner; defaults to a mock)
+// Replay (injectable runner; defaults to a deterministic mock)
 const comparison = await replayPrompt(store, prompt.id, { model: 'gpt-4o-mini' });
+
+// ...or pass your own runner for a real provider
+const comparison2 = await replayPrompt(store, prompt.id, {
+  model: 'gpt-4o-mini',
+  run: async ({ prompt, model, provider }) => {
+    // call your provider here and return { output, latencyMs, status, error? }
+    return { output: '...', latencyMs: 120, status: 'success' };
+  },
+});
 
 // Export / import
 const json = exportLibraryJson(store);

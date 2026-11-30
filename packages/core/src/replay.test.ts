@@ -56,3 +56,13 @@ describe('replayPrompt', () => {
     store.close();
   });
 });
+
+describe('replayPrompt default runner', () => {
+  it('uses a mock runner when run is omitted', async () => {
+    const { store, prompt } = setup();
+    const result = await replayPrompt(store, prompt.id, {});
+    expect(result.replayResponse.output).toContain('[mock:');
+    expect(result.replayResponse.status).toBe('success');
+    store.close();
+  });
+});

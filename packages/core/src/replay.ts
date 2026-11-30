@@ -22,9 +22,16 @@ export interface ReplayOptions {
   model?: string;
   /** provider to replay against; defaults to the original provider */
   provider?: string;
-  /** runner that actually executes the prompt (mock or real provider) */
-  run: ReplayRunner;
+  /** runner that actually executes the prompt (mock or real provider); defaults to a deterministic mock */
+  run?: ReplayRunner;
 }
+
+/** Deterministic mock runner used when no `run` is provided. */
+export const mockReplayRunner: ReplayRunner = async ({ prompt, model }) => ({
+  output: `[mock:${model}] ${prompt}`,
+  latencyMs: 0,
+  status: 'success',
+});
 
 export interface ReplayComparison {
   latencyDeltaMs: number | null;
@@ -54,7 +61,7 @@ export async function replayPrompt(
   const model = opts.model ?? prompt.model;
   const provider = opts.provider ?? prompt.provider;
 
-  const run = await opts.run({ prompt: prompt.prompt, systemPrompt: prompt.systemPrompt, model, provider });
+  const run = await (opts.run ?? mockReplayRunner)({ prompt: prompt.prompt, systemPrompt: prompt.systemPrompt, model, provider });
 
   const responses = store.listResponses(promptId);
   const originalResponse = responses[responses.length - 1];
