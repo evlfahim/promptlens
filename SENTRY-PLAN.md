@@ -28,7 +28,7 @@ VS Code plugin: the core library (capture, tag, replay, storage) is framework-ag
 
 ## Steps
 - [x] 1. Scaffold the project: npm init, TypeScript, vitest, and a core/ui package layout; run `npm test` to confirm the test runner works
-- [ ] 2. Define the data model (prompt, response, tags, latency, status) and a SQLite schema; add a migration test
+- [x] 2. Define the data model (prompt, response, tags, latency, status) and a SQLite schema; add a migration test
 - [ ] 3. Implement the capture layer: a local HTTP proxy/CLI that records prompts with timestamp, latency, status, and error; test with a mock provider
 - [ ] 4. Implement failure/slow-prompt detection with configurable thresholds; test with synthetic slow/failed records
 - [ ] 5. Implement tagging and search/filter over the library; test tag assignment and query results
