@@ -1,0 +1,10 @@
+export const CORE_VERSION = '0.1.0';
+
+export interface PromptLensCore {
+  readonly name: string;
+  readonly version: string;
+}
+
+export function createCore(): PromptLensCore {
+  return { name: '@promptlens/core', version: CORE_VERSION };
+}

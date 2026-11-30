@@ -1,0 +1,21 @@
+{
+  "name": "promptlens",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Local-first AI prompt inspector: capture, tag, and replay prompts as reusable assets.",
+  "type": "module",
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "build": "npm run build --workspaces --if-present",
+    "test": "vitest run",
+    "typecheck": "npm run typecheck --workspaces --if-present"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^5.9.0",
+    "vitest": "^3.0.0"
+  }
+}
